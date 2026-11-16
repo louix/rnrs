@@ -46,6 +46,7 @@
     "cli",
     "rust",
     "android/build.gradle",
+    "android/consumer-rules.pro",
     "android/CMakeLists.txt",
     "android/src",
     "cpp",

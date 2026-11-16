@@ -30,6 +30,7 @@ android {
 
   defaultConfig {
     minSdkVersion minSdk
+    consumerProguardFiles "consumer-rules.pro"
     externalNativeBuild {
       cmake {
         arguments "-DANDROID_STL=c++_shared", "-DRNRS_LINK_DIR=${rnrsOut.absolutePath}",

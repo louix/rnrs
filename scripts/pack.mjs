@@ -51,6 +51,7 @@ copy('packages/runtime/react-native.config.js', 'react-native.config.js');
 copy('packages/runtime/src', 'src');
 copy('packages/runtime/cli', 'cli');
 copy('packages/runtime/android/build.gradle', 'android/build.gradle');
+copy('packages/runtime/android/consumer-rules.pro', 'android/consumer-rules.pro');
 copy('packages/runtime/android/CMakeLists.txt', 'android/CMakeLists.txt');
 copy('packages/runtime/android/src', 'android/src');
 copy('packages/runtime/cpp', 'cpp');
@@ -98,7 +99,7 @@ expectFiles(
     /^cli\/run\.mjs$/,
     /^rust\/(rnrs-(core|android|web|log)|rnrs)\/(Cargo\.toml|src\/[\w/-]+\.rs)$/,
     /^rust\/rnrs-log\/(build\.rs|src\/apple_log\.c)$/,
-    /^android\/(build\.gradle|CMakeLists\.txt)$/,
+    /^android\/(build\.gradle|CMakeLists\.txt|consumer-rules\.pro)$/,
     /^android\/src\/main\/(java\/dev\/rustjsilab\/rnrs\/\w+\.kt|jni\/\w+\.(cpp|h))$/,
     /^cpp\/\w+\.(cpp|h)$/,
     /^ios\/(\w+\.(h|mm)|build-rust-bundle\.sh)$/,
@@ -106,6 +107,8 @@ expectFiles(
   ],
 );
 expectLicenseReadme(runtime);
+if (!runtime.files.some((f) => f.path === 'android/consumer-rules.pro'))
+  throw new Error('@rnrs/runtime: Android JNI consumer keep rules missing from the tarball');
 results.push(runtime);
 
 // --- @rnrs/cli: the bin and the generator, nothing else (the framework spec and Rust crates
