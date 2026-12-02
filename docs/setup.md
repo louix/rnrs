@@ -78,6 +78,22 @@ export RUSTUP_TOOLCHAIN=1.90.0
 
 `use_frameworks!` is not supported. See [iOS integration](ios.md).
 
+### Cargo configuration
+
+For source builds, put shared Cargo settings in `.cargo/config.toml` in the app or an ancestor
+directory. `rnrs build` and `rnrs lock` run Cargo from the selected app, including when you
+pass `--app` from elsewhere. `rnrs test` and `rnrs build-native` use the module package directory.
+The generated bundle has its own Cargo workspace. Use the config file for dependency patches,
+target rustflags and release profile overrides that should apply to that workspace.
+
+```toml
+[patch.crates-io]
+bevy_render = { path = "vendor/bevy_render" }
+
+[profile.release.package.my-engine]
+incremental = true
+```
+
 ### Expo
 
 Use Expo SDK 58 with prebuild and a development or release build. Expo Go cannot load custom

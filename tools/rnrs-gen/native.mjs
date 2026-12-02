@@ -36,6 +36,7 @@ import {
   NATIVE_ABI,
   NATIVE_SURFACE_ABI,
   checkRustTarget,
+  toolPath,
   frameworkNeeds,
   resolve,
   run,
@@ -257,6 +258,7 @@ export function buildNative(
 ) {
   if (!['android', 'ios', 'web'].includes(target))
     throw new BundleError(`build-native: --target must be android, ios or web`);
+  cargo = toolPath(cargo);
   const pkg = loadPackage(pkgDir);
   pkg.chain = [readJson(path.join(pkgDir, 'package.json')).name];
   if (pkg.library)
@@ -303,7 +305,13 @@ export function buildNative(
   const hadLock = existsSync(lock);
   const env = target === 'ios' ? iosCargoEnv() : process.env;
   if (target === 'web') checkWasmBindgen(process.env.RNRS_WASM_BINDGEN ?? 'wasm-bindgen');
-  const resolved = resolve(manifest, cargo, { locked: hadLock, offline, env, libraries });
+  const resolved = resolve(manifest, cargo, {
+    locked: hadLock,
+    offline,
+    env,
+    libraries,
+    cwd: pkgDir,
+  });
   if (!resolved.ok)
     throw new BundleError(
       `cargo could not resolve ${pkg.crate}'s dependencies:\n${resolved.stderr.trim()}`,
@@ -326,7 +334,10 @@ export function buildNative(
       : target === 'ios'
         ? buildIos(build, { simArchs, env })
         : buildWeb(build);
-  section.rustc = capture(process.env.RUSTC ?? 'rustc', ['--version'], { env }).trim();
+  section.rustc = capture(toolPath(process.env.RUSTC ?? 'rustc'), ['--version'], {
+    env,
+    cwd: pkgDir,
+  }).trim();
   copyFileSync(path.join(crateDir, 'Cargo.lock'), lock);
   // What npm will ship of the crate directory is what installed copies are compared with.
   const packed = new Set(packedFiles(pkgDir));
@@ -389,7 +400,7 @@ function buildAndroid(
   for (const abi of abis) {
     const triple = ANDROID_TRIPLES[abi];
     if (!triple) throw new BundleError(`unsupported Android ABI ${abi}`);
-    checkRustTarget(triple);
+    checkRustTarget(triple, process.env, pkgDir);
     const key = triple.replace(/-/g, '_');
     const clang = path.join(bin, `${CLANG_PREFIX[abi]}${ANDROID_MIN_SDK}-clang`);
     const env = {
@@ -411,7 +422,7 @@ function buildAndroid(
         targetDir,
         ...cargoArgs,
       ],
-      { env },
+      { env, cwd: pkgDir },
     );
     const archive = path.join(nativeDir, 'android', abi, `librnrs_${ident}.a`);
     sealAndroid({
@@ -438,19 +449,23 @@ export const NATIVE_WEB_ABI = 1;
  *  instance has its own memory, allocator and native-object slab; nothing needs sealing. */
 function buildWeb({ pkgDir, nativeDir, work, manifest, cargo, ident, cargoArgs }) {
   const triple = 'wasm32-unknown-unknown';
-  checkRustTarget(triple);
+  checkRustTarget(triple, process.env, pkgDir);
   const targetDir = path.join(work, 'target');
-  run(cargo, [
-    'build',
-    '--release',
-    '--target',
-    triple,
-    '--manifest-path',
-    manifest,
-    '--target-dir',
-    targetDir,
-    ...cargoArgs,
-  ]);
+  run(
+    cargo,
+    [
+      'build',
+      '--release',
+      '--target',
+      triple,
+      '--manifest-path',
+      manifest,
+      '--target-dir',
+      targetDir,
+      ...cargoArgs,
+    ],
+    { cwd: pkgDir },
+  );
   const out = path.join(nativeDir, 'web');
   const name = `rnrs_${ident}`;
   run(process.env.RNRS_WASM_BINDGEN ?? 'wasm-bindgen', [
@@ -483,9 +498,14 @@ const IOS_SLICE_TRIPLES = {
 export const applePersonality = (crate) => `rnrs_eh_personality_${crate.replace(/-/g, '_')}`;
 
 /** Rust's own llvm-objcopy (the toolchain's llvm-tools component): Xcode ships none. */
-function rustObjcopy(env) {
-  const sysroot = capture(env.RUSTC ?? 'rustc', ['--print', 'sysroot'], { env }).trim();
-  const host = capture(env.RUSTC ?? 'rustc', ['-vV'], { env }).match(/^host: (.+)$/m)[1];
+function rustObjcopy(env, pkgDir) {
+  const sysroot = capture(toolPath(env.RUSTC ?? 'rustc'), ['--print', 'sysroot'], {
+    env,
+    cwd: pkgDir,
+  }).trim();
+  const host = capture(toolPath(env.RUSTC ?? 'rustc'), ['-vV'], { env, cwd: pkgDir }).match(
+    /^host: (.+)$/m,
+  )[1];
   const tool = path.join(sysroot, 'lib/rustlib', host, 'bin/llvm-objcopy');
   if (!existsSync(tool))
     throw new BundleError(
@@ -581,13 +601,13 @@ function buildIos(
   const targetDir = path.join(work, 'target');
   const libraries = [];
   const archs = { iphoneos: ['arm64'], iphonesimulator: simArchs };
-  const objcopy = rustObjcopy(env);
+  const objcopy = rustObjcopy(env, pkgDir);
   const personality = applePersonality(ident);
   for (const [sdk, list] of Object.entries(archs)) {
     const parts = list.map((arch) => {
       const triple = IOS_SLICE_TRIPLES[sdk][arch];
       if (!triple) throw new BundleError(`unsupported ${sdk} architecture ${arch}`);
-      checkRustTarget(triple, env);
+      checkRustTarget(triple, env, pkgDir);
       run(
         cargo,
         [
@@ -601,7 +621,7 @@ function buildIos(
           targetDir,
           ...cargoArgs,
         ],
-        { env },
+        { env, cwd: pkgDir },
       );
       return sealApple({
         raw: path.join(targetDir, triple, 'release/librnrs_bundle.a'),

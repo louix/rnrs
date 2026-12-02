@@ -69,6 +69,13 @@ test(
         () => lockBundle(dir, 'web', { ...opts(dir), check: true }),
         /rnrs-web.Cargo.lock is missing; run `npx rnrs lock --target web`/,
       );
+      // Cargo must find the selected app's config even from this unrelated cwd.
+      // An invalid local patch must be diagnosed rather than silently ignored.
+      mkdirSync(path.join(dir, '.cargo'));
+      const config = path.join(dir, '.cargo/config.toml');
+      writeFileSync(config, '[patch.crates-io]\napp-patch = { path = "missing-app-patch" }\n');
+      assert.throws(() => lockBundle(dir, 'web', opts(dir)), /missing-app-patch/);
+      rmSync(config);
       assert.equal(lockBundle(dir, 'web', opts(dir)).changed, true);
       const lock = readFileSync(lockFile(dir, 'web'), 'utf8');
       assert.match(lock, /name = "counter"/);

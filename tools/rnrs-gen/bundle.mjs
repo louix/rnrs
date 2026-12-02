@@ -509,6 +509,10 @@ fn main() {
 /** The app-owned lock file for `target`. */
 export const lockFile = (appDir, target) => path.join(appDir, `rnrs-${target}.Cargo.lock`);
 
+// Keep an explicitly relative tool path relative to the CLI invocation when changing cwd.
+export const toolPath = (command) =>
+  command.includes('/') || command.includes(path.sep) ? path.resolve(command) : command;
+
 const cargoFlags = ({ offline }) => (offline ? ['--offline'] : []);
 
 /** Resolves the bundle (`cargo metadata`, which also writes its Cargo.lock unless
@@ -523,7 +527,12 @@ export function resolve(manifest, cargo, { locked = false, env = process.env, ..
     manifest,
     ...cargoFlags(options),
   ];
-  const result = spawnSync(cargo, args, { encoding: 'utf8', maxBuffer: 1 << 28, env });
+  const result = spawnSync(cargo, args, {
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    env,
+    cwd: options.cwd,
+  });
   if (result.error)
     throw new BundleError(
       `cannot run ${cargo}: ${result.error.message}` +
@@ -613,7 +622,7 @@ export function logAlwaysEnablers(metadata) {
 }
 
 /** Managed logging only: fails before compiling if `log-always` is on for this target. */
-function checkLogAlways(manifest, cargo, triple, { locked, offline, env }) {
+function checkLogAlways(manifest, cargo, triple, { locked, offline, env, cwd }) {
   const args = [
     'metadata',
     '--format-version',
@@ -625,7 +634,7 @@ function checkLogAlways(manifest, cargo, triple, { locked, offline, env }) {
     manifest,
     ...cargoFlags({ offline }),
   ];
-  const result = spawnSync(cargo, args, { encoding: 'utf8', maxBuffer: 1 << 28, env });
+  const result = spawnSync(cargo, args, { encoding: 'utf8', maxBuffer: 1 << 28, env, cwd });
   if (result.error || result.status !== 0)
     throw new BundleError(
       `cargo metadata --filter-platform ${triple} failed:\n${result.stderr ?? result.error?.message}`,
@@ -658,6 +667,7 @@ export function lockBundle(
     offline = false,
   },
 ) {
+  cargo = toolPath(cargo);
   const { crateDir, modules, libraries } = generateBundle(appDir, target, out);
   const manifest = path.join(crateDir, 'Cargo.toml');
   const appLock = lockFile(appDir, target);
@@ -666,12 +676,15 @@ export function lockBundle(
       throw new BundleError(
         `${path.relative(process.cwd(), appLock)} is missing; run \`npx rnrs lock --target ${target}\` and commit it`,
       );
-    const current = lockIsCurrent(manifest, cargo, { offline, libraries });
+    const current = lockIsCurrent(manifest, cargo, { offline, libraries, cwd: appDir });
     if (!current.ok) throw staleLockError(appDir, target, current.stderr);
     return { crateDir, modules, lock: appLock, changed: false };
   }
-  if (update) run(cargo, ['update', '--manifest-path', manifest, ...cargoFlags({ offline })]);
-  const resolved = resolve(manifest, cargo, { offline, libraries });
+  if (update)
+    run(cargo, ['update', '--manifest-path', manifest, ...cargoFlags({ offline })], {
+      cwd: appDir,
+    });
+  const resolved = resolve(manifest, cargo, { offline, libraries, cwd: appDir });
   if (!resolved.ok)
     throw new BundleError(
       `cargo could not resolve the bundle's dependencies:\n${resolved.stderr.trim()}`,
@@ -766,13 +779,13 @@ export function checkWasmBindgen(wasmBindgen, env = process.env) {
 /** Fails before compiling if the active Rust toolchain lacks `triple`. Skipped with a custom
  *  RNRS_CARGO and no RUSTC (rustc on PATH may be another toolchain) or when rustc cannot be
  *  run; cargo then reports the problem itself. */
-export function checkRustTarget(triple, env = process.env) {
+export function checkRustTarget(triple, env = process.env, cwd) {
   if (env.RNRS_CARGO && !env.RUSTC) return;
-  const rustc = env.RUSTC || 'rustc';
-  const sysroot = spawnSync(rustc, ['--print', 'sysroot'], { encoding: 'utf8', env });
+  const rustc = toolPath(env.RUSTC || 'rustc');
+  const sysroot = spawnSync(rustc, ['--print', 'sysroot'], { encoding: 'utf8', env, cwd });
   if (sysroot.error || sysroot.status !== 0) return;
   if (existsSync(path.join(sysroot.stdout.trim(), 'lib/rustlib', triple))) return;
-  const version = spawnSync(rustc, ['--version'], { encoding: 'utf8', env }).stdout?.trim();
+  const version = spawnSync(rustc, ['--version'], { encoding: 'utf8', env, cwd }).stdout?.trim();
   throw new BundleError(
     `the Rust target ${triple} is not installed for the active toolchain (${version}). ` +
       `Run \`rustup target add ${triple}\` in the shell that builds (tested toolchain: 1.90.0, e.g. RUSTUP_TOOLCHAIN=1.90.0).`,
@@ -812,6 +825,7 @@ export function buildBundle(
   },
 ) {
   const appLock = lockFile(appDir, target);
+  cargo = toolPath(cargo);
   const hadLock = existsSync(appLock);
   if (locked && !hadLock)
     throw new BundleError(
@@ -824,7 +838,13 @@ export function buildBundle(
   const triples = target === 'ios' ? iosTriples(sdk, archs) : [];
   // Resolve first: checks the committed lock (or writes a new one) and framework-crate
   // provenance before anything is compiled.
-  const resolved = resolve(manifest, cargo, { locked: hadLock, offline, env, libraries });
+  const resolved = resolve(manifest, cargo, {
+    locked: hadLock,
+    offline,
+    env,
+    libraries,
+    cwd: appDir,
+  });
   // Prerequisites, checked before anything is compiled.
   const buildTriples =
     target === 'android'
@@ -832,7 +852,7 @@ export function buildBundle(
       : target === 'ios'
         ? triples
         : ['wasm32-unknown-unknown'];
-  if (resolved.ok) for (const triple of buildTriples) checkRustTarget(triple, env);
+  if (resolved.ok) for (const triple of buildTriples) checkRustTarget(triple, env, appDir);
   if (resolved.ok && target === 'web') checkWasmBindgen(wasmBindgen, env);
   if (!resolved.ok) {
     if (hadLock) throw staleLockError(appDir, target, resolved.stderr);
@@ -846,23 +866,27 @@ export function buildBundle(
   const lockArgs = [...(hadLock ? ['--locked'] : []), ...cargoFlags({ offline }), ...features];
   if (appLogging(appDir)?.mode === 'managed') {
     for (const triple of buildTriples)
-      checkLogAlways(manifest, cargo, triple, { locked: hadLock, offline, env });
+      checkLogAlways(manifest, cargo, triple, { locked: hadLock, offline, env, cwd: appDir });
   }
   if (target === 'android') {
     for (const abi of abis) {
       const triple = ANDROID_TRIPLES[abi];
       if (!triple) throw new BundleError(`unsupported Android ABI ${abi}`);
-      run(cargo, [
-        'build',
-        '--release',
-        '--target',
-        triple,
-        '--manifest-path',
-        manifest,
-        '--target-dir',
-        targetDir,
-        ...lockArgs,
-      ]);
+      run(
+        cargo,
+        [
+          'build',
+          '--release',
+          '--target',
+          triple,
+          '--manifest-path',
+          manifest,
+          '--target-dir',
+          targetDir,
+          ...lockArgs,
+        ],
+        { cwd: appDir },
+      );
     }
   } else if (target === 'ios') {
     for (const triple of triples)
@@ -879,7 +903,7 @@ export function buildBundle(
           targetDir,
           ...lockArgs,
         ],
-        { env },
+        { env, cwd: appDir },
       );
     const libs = triples.map((t) => path.join(targetDir, t, 'release/librnrs_bundle.a'));
     const lib = path.join(out, 'lib', sdk, 'librnrs_bundle.a');
@@ -890,17 +914,21 @@ export function buildBundle(
     else run('lipo', ['-create', ...libs, '-output', tmp]);
     renameSync(tmp, lib);
   } else {
-    run(cargo, [
-      'build',
-      '--release',
-      '--target',
-      'wasm32-unknown-unknown',
-      '--manifest-path',
-      manifest,
-      '--target-dir',
-      targetDir,
-      ...lockArgs,
-    ]);
+    run(
+      cargo,
+      [
+        'build',
+        '--release',
+        '--target',
+        'wasm32-unknown-unknown',
+        '--manifest-path',
+        manifest,
+        '--target-dir',
+        targetDir,
+        ...lockArgs,
+      ],
+      { cwd: appDir },
+    );
     run(wasmBindgen, [
       '--target',
       'web',

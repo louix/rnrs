@@ -200,7 +200,7 @@ test('rnrs test patches the framework crates it uses, forwards arguments and the
     const cargo = path.join(root, 'fake cargo');
     writeFileSync(
       cargo,
-      `#!/usr/bin/env node\nrequire('fs').writeFileSync(${JSON.stringify(log)}, JSON.stringify({args: process.argv.slice(2), target: process.env.CARGO_TARGET_DIR}));\nprocess.exit(3);\n`,
+      `#!/usr/bin/env node\nrequire('fs').writeFileSync(${JSON.stringify(log)}, JSON.stringify({args: process.argv.slice(2), cwd: process.cwd(), target: process.env.CARGO_TARGET_DIR}));\nprocess.exit(3);\n`,
     );
     chmodSync(cargo, 0o755);
     process.env.RNRS_CARGO = cargo;
@@ -213,7 +213,8 @@ test('rnrs test patches the framework crates it uses, forwards arguments and the
     const bad = await run(['test', path.join(root, 'greets')]);
     assert.equal(bad.code, 1);
     assert.match(bad.out, /has no package\.json.*rnrs test \. my_test/s);
-    const { args, target } = json(log);
+    const { args, target, cwd } = json(log);
+    assert.equal(cwd, dir);
     assert.deepEqual(args.slice(0, 3), [
       'test',
       '--manifest-path',

@@ -26,7 +26,7 @@ import {
   writeAtomic,
 } from './cli.mjs';
 import { KNOWN_TARGETS, declaredTargets } from './targets.mjs';
-import { KNOWN_LIBRARIES, frameworkNeeds, resolvePackageDir } from './bundle.mjs';
+import { KNOWN_LIBRARIES, frameworkNeeds, resolvePackageDir, toolPath } from './bundle.mjs';
 
 export class AuthorError extends Error {}
 
@@ -309,7 +309,7 @@ export function testPackage(
     ]),
     ...cargoArgs,
   ];
-  const result = spawnSync(cargo, args, { stdio: 'inherit', env });
+  const result = spawnSync(toolPath(cargo), args, { stdio: 'inherit', env, cwd: dir });
   if (result.error) throw new AuthorError(cargoMissing(cargo, result.error));
   return result.status ?? 1;
 }
