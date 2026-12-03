@@ -21,14 +21,17 @@
 // crates) by name and version only, so the lock holds no machine-specific paths.
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
   rmSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
@@ -774,6 +777,7 @@ export function checkWasmBindgen(wasmBindgen, env = process.env) {
     throw new BundleError(
       `the web build needs the wasm-bindgen CLI ${want} (the version the framework pins), but ${wasmBindgen} is ${have ?? result.stdout.trim()}. ${fix}`,
     );
+  return have;
 }
 
 /** Fails before compiling if the active Rust toolchain lacks `triple`. Skipped with a custom
@@ -804,6 +808,60 @@ export function run(command, args, options) {
   if (result.status !== 0)
     throw new BundleError(`${command} ${args.join(' ')} failed (exit ${result.status})`);
 }
+
+const fileDigest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+const bindgenOutputs = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
+    .sort();
+
+const bindingsAreCurrent = (stamp, input, dir) => {
+  if (!existsSync(stamp) || !existsSync(dir)) return false;
+  let cached;
+  try {
+    cached = JSON.parse(readFileSync(stamp, 'utf8'));
+  } catch {
+    return false;
+  }
+  if (
+    cached?.input !== input ||
+    !cached.outputs?.['rnrs_bundle.js'] ||
+    !cached.outputs?.['rnrs_bundle_bg.wasm']
+  )
+    return false;
+  const outputs = bindgenOutputs(dir).filter((name) => Object.hasOwn(cached.outputs, name));
+  return (
+    outputs.length === Object.keys(cached.outputs).length &&
+    outputs.every((name) => fileDigest(path.join(dir, name)) === cached.outputs[name])
+  );
+};
+
+export const generateWebBindings = (command, version, targetDir, pkgDir) => {
+  const wasm = path.join(targetDir, 'wasm32-unknown-unknown/release/rnrs_bundle.wasm');
+  const args = ['--target', 'web', '--weak-refs', '--out-name', 'rnrs_bundle'];
+  const options = Object.entries(process.env)
+    .filter(([key]) => key.startsWith('WASM_BINDGEN_'))
+    .sort();
+  const input = JSON.stringify([fileDigest(wasm), command, version, args, options]);
+  const stamp = path.join(targetDir, 'rnrs-wasm-bindgen.json');
+  if (bindingsAreCurrent(stamp, input, pkgDir)) return;
+  // Hash this invocation's output, including nested snippets, before publishing it.
+  const generated = mkdtempSync(path.join(targetDir, 'bindgen-'));
+  try {
+    run(command, [...args, '--out-dir', generated, wasm]);
+    const outputs = Object.fromEntries(
+      bindgenOutputs(generated).map((name) => [name, fileDigest(path.join(generated, name))]),
+    );
+    if (!outputs['rnrs_bundle.js'] || !outputs['rnrs_bundle_bg.wasm'])
+      throw new BundleError('wasm-bindgen did not produce rnrs_bundle.js and rnrs_bundle_bg.wasm');
+    cpSync(generated, pkgDir, { recursive: true });
+    writeAtomic(stamp, JSON.stringify({ input, outputs }));
+  } finally {
+    rmSync(generated, { recursive: true, force: true });
+  }
+};
 
 /** Generates and builds the bundle. Android: one staticlib per ABI under
  *  `<out>/target/<triple>/release/librnrs_bundle.a`. iOS: one staticlib per SDK (iphoneos,
@@ -853,13 +911,13 @@ export function buildBundle(
         ? triples
         : ['wasm32-unknown-unknown'];
   if (resolved.ok) for (const triple of buildTriples) checkRustTarget(triple, env, appDir);
-  if (resolved.ok && target === 'web') checkWasmBindgen(wasmBindgen, env);
   if (!resolved.ok) {
     if (hadLock) throw staleLockError(appDir, target, resolved.stderr);
     throw new BundleError(
       `cargo could not resolve the bundle's dependencies:\n${resolved.stderr.trim()}`,
     );
   }
+  const bindgenVersion = target === 'web' ? checkWasmBindgen(wasmBindgen, env) : undefined;
   // RNRS_BUNDLE_FEATURES (diagnostics and lab builds only, e.g. "rnrs-web/diagnostics",
   // "rnrs-android/diagnostics" for the native JSI backend crate, or "rnrs-surface/lab-hooks").
   const features = env.RNRS_BUNDLE_FEATURES ? ['--features', env.RNRS_BUNDLE_FEATURES] : [];
@@ -929,16 +987,7 @@ export function buildBundle(
       ],
       { cwd: appDir },
     );
-    run(wasmBindgen, [
-      '--target',
-      'web',
-      '--weak-refs',
-      '--out-dir',
-      path.join(out, 'pkg'),
-      '--out-name',
-      'rnrs_bundle',
-      path.join(targetDir, 'wasm32-unknown-unknown/release/rnrs_bundle.wasm'),
-    ]);
+    generateWebBindings(wasmBindgen, bindgenVersion, targetDir, path.join(out, 'pkg'));
   }
   if (!hadLock) {
     writeAtomic(appLock, readFileSync(path.join(crateDir, 'Cargo.lock'), 'utf8'));

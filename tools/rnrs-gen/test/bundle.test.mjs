@@ -15,7 +15,13 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ROOT } from '../cli.mjs';
-import { BundleError, discoverModules, generateBundle, selectModules } from '../bundle.mjs';
+import {
+  BundleError,
+  discoverModules,
+  generateBundle,
+  generateWebBindings,
+  selectModules,
+} from '../bundle.mjs';
 
 const json = (file, value) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -527,3 +533,53 @@ test('web surface is a direct bundle dependency and retained export; headless/na
     );
   }
 });
+
+test('web rebuilds reuse complete bindings and recover after a failed generation', () =>
+  withApp(
+    (dir) => {
+      const release = path.join(dir, 'wasm32-unknown-unknown/release');
+      mkdirSync(release, { recursive: true });
+      writeFileSync(path.join(release, 'rnrs_bundle.wasm'), 'first');
+      writeFileSync(
+        path.join(dir, 'bindgen'),
+        `#!/usr/bin/env node
+const fs = require('node:fs'), path = require('node:path');
+const dir = process.argv[process.argv.indexOf('--out-dir') + 1];
+fs.appendFileSync(path.join(__dirname, 'calls'), 'x');
+fs.writeFileSync(path.join(dir, 'rnrs_bundle.js'), 'glue');
+if (fs.existsSync(path.join(__dirname, 'fail'))) process.exit(1);
+fs.copyFileSync(process.argv.at(-1), path.join(dir, 'rnrs_bundle_bg.wasm'));
+fs.mkdirSync(path.join(dir, 'snippets'));
+fs.writeFileSync(path.join(dir, 'snippets/data.js'), 'data');
+`,
+        { mode: 0o755 },
+      );
+    },
+    (dir) => {
+      const pkg = path.join(dir, 'pkg');
+      const snippet = path.join(pkg, 'snippets/data.js');
+      const calls = () => readFileSync(path.join(dir, 'calls'), 'utf8').length;
+      const build = (version) => generateWebBindings(path.join(dir, 'bindgen'), version, dir, pkg);
+      build('1');
+      build('1');
+      assert.equal(calls(), 1);
+      // A nonempty package can still be missing a snippet or contain stale JS.
+      rmSync(snippet);
+      build('1');
+      assert.equal(readFileSync(snippet, 'utf8'), 'data');
+      writeFileSync(path.join(pkg, 'rnrs_bundle.js'), 'oops');
+      build('1');
+      assert.equal(readFileSync(path.join(pkg, 'rnrs_bundle.js'), 'utf8'), 'glue');
+      build('2');
+      assert.equal(calls(), 4);
+      writeFileSync(path.join(dir, 'wasm32-unknown-unknown/release/rnrs_bundle.wasm'), 'second');
+      writeFileSync(path.join(dir, 'fail'), '');
+      assert.throws(() => build('2'), /exit 1/);
+      assert.equal(readFileSync(path.join(pkg, 'rnrs_bundle_bg.wasm'), 'utf8'), 'first');
+      rmSync(path.join(dir, 'fail'));
+      build('2');
+      build('2');
+      assert.equal(readFileSync(path.join(pkg, 'rnrs_bundle_bg.wasm'), 'utf8'), 'second');
+      assert.equal(calls(), 6);
+    },
+  ));
