@@ -1,6 +1,6 @@
 {
   "name": "@rnrs/example-vello2d",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Draw TypeScript frames with Vello's CPU rasterizer on Android, iOS and the browser. Experimental.",
   "license": "MIT",
@@ -39,9 +39,9 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@rnrs/surface": "0.4.0"
+    "@rnrs/surface": "0.4.1"
   },
   "peerDependencies": {
-    "@rnrs/runtime": "0.4.0"
+    "@rnrs/runtime": "0.4.1"
   }
 }

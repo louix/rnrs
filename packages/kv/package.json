@@ -1,6 +1,6 @@
 {
   "name": "@rnrs/example-kv",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Async key-value storage with sled on Android and iOS.",
   "license": "MIT",
@@ -36,6 +36,6 @@
     "./package.json": "./package.json"
   },
   "peerDependencies": {
-    "@rnrs/runtime": "0.4.0"
+    "@rnrs/runtime": "0.4.1"
   }
 }

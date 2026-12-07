@@ -1,6 +1,6 @@
 [package]
 name = "rnrs"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/louix/rnrs"
@@ -20,5 +20,5 @@ wgpu = ["surface", "rnrs-surface/wgpu"]
 
 [dependencies]
 # Exact: released together with this crate in @rnrs/runtime.
-rnrs-core = "=0.4.0"
+rnrs-core = "=0.4.1"
 rnrs-surface = { version = "0.4", optional = true }

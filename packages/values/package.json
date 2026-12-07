@@ -1,6 +1,6 @@
 {
   "name": "@rnrs/labs-values",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Pass records, unions, dictionaries, buffers, JSON and typed errors between TypeScript and Rust.",
   "license": "MIT",
@@ -38,6 +38,6 @@
     "./package.json": "./package.json"
   },
   "peerDependencies": {
-    "@rnrs/runtime": "0.4.0"
+    "@rnrs/runtime": "0.4.1"
   }
 }

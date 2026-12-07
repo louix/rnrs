@@ -86,7 +86,7 @@ test(
         env: { ...process.env, RNRS_PACK_OUT: packDir },
       });
       assert.equal(packed.status, 0, packed.stderr);
-      const tarballs = ['rnrs-cli-0.4.0.tgz', 'rnrs-runtime-0.4.0.tgz'].map((t) =>
+      const tarballs = ['rnrs-cli-0.4.1.tgz', 'rnrs-runtime-0.4.1.tgz'].map((t) =>
         path.join(packDir, t),
       );
 

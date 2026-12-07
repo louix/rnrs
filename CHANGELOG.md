@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- Fixed Android startup in apps that use R8 to shrink release builds.
+- Fixed React Native controls becoming invisible when mounted over an Android surface after rendering starts.
+- Cargo now picks up the selected app or module’s configuration when rnrs runs from another directory.
+- Repeat web source builds skip wasm-bindgen when its inputs and outputs are unchanged.
+
+Upgrade the rnrs packages together and rebuild your Android app to pick up the native fixes.
+
 ## 0.4.0
 
 - Native objects compose across types: methods can take and return other object types, and

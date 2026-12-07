@@ -1,6 +1,6 @@
 [package]
 name = "rnrs-bench"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 description = "Measurement-only module for the conversion pilot."
 

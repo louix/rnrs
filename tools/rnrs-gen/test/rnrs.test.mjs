@@ -215,7 +215,7 @@ test('the generated interface names rnrs-core through the dependency the crate d
     crate(dir, '[dependencies]\nfw = { package = "rnrs", version = "0.5" }');
     assert.throws(
       () => checkCoreRequirement({ cratePath: dir }),
-      /rnrs requirement "0\.5" is not satisfied by this framework's rnrs 0\.4\.0; use rnrs = "0\.4"/,
+      /rnrs requirement "0\.5" is not satisfied by this framework's rnrs 0\.4\.1; use rnrs = "0\.4"/,
     );
     crate(dir, '[dependencies]\nrnrs = { path = "../rnrs" }');
     assert.doesNotThrow(() => checkCoreRequirement({ cratePath: dir }));
@@ -585,7 +585,7 @@ test('every framework declaration must be satisfiable, not only the one the inte
     crate(dir, '[dependencies]\nrnrs-core = "0.4"\nrnrs = "0.5"');
     assert.throws(
       () => checkCoreRequirement({ cratePath: dir }),
-      /dependency rnrs: rnrs requirement "0\.5" is not satisfied by this framework's rnrs 0\.4\.0/,
+      /dependency rnrs: rnrs requirement "0\.5" is not satisfied by this framework's rnrs 0\.4\.1/,
     );
     crate(
       dir,
@@ -658,7 +658,7 @@ test('rnrs test patches what cargo test builds: dev-dependencies and the request
     // --features gpu enables rnrs/surface: it needs @rnrs/surface, which is not installed.
     assert.throws(
       () => testPackage(pkg, ['--features', 'gpu'], { cargo }),
-      /the crate enables rnrs's "surface" feature, which needs rnrs-surface, which comes from @rnrs\/surface; install it next to the package \(npm install --save-dev @rnrs\/surface@0\.4\.0\)/,
+      /the crate enables rnrs's "surface" feature, which needs rnrs-surface, which comes from @rnrs\/surface; install it next to the package \(npm install --save-dev @rnrs\/surface@0\.4\.1\)/,
     );
     // A dev-dependency enabling it is built by cargo test too.
     const toml = path.join(pkg, 'rust/Cargo.toml');

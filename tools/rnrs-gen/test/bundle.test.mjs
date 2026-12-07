@@ -332,7 +332,7 @@ test('module crates must require an rnrs-core version the framework provides', a
       with_(bad);
       assert.throws(
         () => checkCoreRequirement(pkg),
-        /is not satisfied by this framework's rnrs-core 0\.4\.0/,
+        /is not satisfied by this framework's rnrs-core 0\.4\.1/,
         bad,
       );
     }

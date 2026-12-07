@@ -1,6 +1,6 @@
 [package]
 name = "worklets-probe"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 description = "Lab-only fixture for the Worklets proof of concept: scalar methods, one native object, and refused shapes."
 

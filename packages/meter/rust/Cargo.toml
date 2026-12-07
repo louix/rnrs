@@ -1,6 +1,6 @@
 [package]
 name = "meter"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 description = "Second example module implementation (packages/meter/meter.spec.ts): plain Rust."
 

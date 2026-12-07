@@ -1,6 +1,6 @@
 [package]
 name = "log-probe"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 description = "Lab-only fixture for the Rust logging smoke: plain tracing and log calls, no platform code."
 

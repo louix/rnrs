@@ -1,6 +1,6 @@
 [package]
 name = "rnrs-webgpu-triangle"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 publish = false
 description = "Lab fixture: one wgpu triangle through the rnrs wgpu adapter (rnrs::gpu) on Android, iOS and the browser."

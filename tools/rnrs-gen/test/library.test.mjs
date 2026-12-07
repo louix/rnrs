@@ -36,11 +36,11 @@ const json = (file, value) => {
 };
 
 /** node_modules/<name>: a library package whose crate is `crate` at `version`. */
-function library(app, name, { crate, version = '0.4.0', cargoName = crate, rustNative }) {
+function library(app, name, { crate, version = '0.4.1', cargoName = crate, rustNative }) {
   const dir = path.join(app, 'node_modules', name);
   json(path.join(dir, 'package.json'), {
     name,
-    version: '0.4.0',
+    version: '0.4.1',
     rustNative: rustNative ?? { targets: ['android', 'web'], library: { crate, path: 'rust' } },
   });
   mkdirSync(path.join(dir, 'rust/src'), { recursive: true });
@@ -271,7 +271,7 @@ test(
       // link its view manager and codegen component.
       json(path.join(app, 'package.json'), {
         name: 'app',
-        dependencies: { '@rnrs/example-vello2d': '0.4.0' },
+        dependencies: { '@rnrs/example-vello2d': '0.4.1' },
       });
       assert.throws(
         () => selectModules(app, 'android'),
@@ -279,7 +279,7 @@ test(
       );
       json(path.join(app, 'package.json'), {
         name: 'app',
-        dependencies: { '@rnrs/example-vello2d': '0.4.0', '@rnrs/surface': '0.4.0' },
+        dependencies: { '@rnrs/example-vello2d': '0.4.1', '@rnrs/surface': '0.4.1' },
       });
       const result = lockBundle(app, 'android', {
         out: path.join(app, '.rnrs/android'),
@@ -332,7 +332,7 @@ test('rnrs-* and former rnr-* crates resolved from a registry or git are refused
   ]) {
     const foreign = (name) => ({
       name,
-      version: '0.4.0',
+      version: '0.4.1',
       source,
       manifest_path: '/elsewhere/Cargo.toml',
     });
@@ -340,7 +340,7 @@ test('rnrs-* and former rnr-* crates resolved from a registry or git are refused
     for (const name of ['rnrs', 'rnrs-core', 'rnrs-android', 'rnrs-web', 'rnrs-log'])
       assert.throws(
         () => checkProvenance({ packages: [foreign(name)] }),
-        new RegExp(`\\b${name} 0\\.4\\.0 resolved from .*, not the framework's`),
+        new RegExp(`\\b${name} 0\\.4\\.1 resolved from .*, not the framework's`),
       );
     // Anything else in the namespace, current or former, declared by a package or not.
     for (const name of [
@@ -354,7 +354,7 @@ test('rnrs-* and former rnr-* crates resolved from a registry or git are refused
       assert.throws(
         () => checkProvenance({ packages: [foreign(name)] }),
         new RegExp(
-          `\\b${name} 0\\.4\\.0 resolved from .*\\nCrates named rnrs-\\* \\(and the former rnr-\\* names\\) are reserved for the framework`,
+          `\\b${name} 0\\.4\\.1 resolved from .*\\nCrates named rnrs-\\* \\(and the former rnr-\\* names\\) are reserved for the framework`,
         ),
       );
   }

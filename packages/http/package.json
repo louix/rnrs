@@ -1,6 +1,6 @@
 {
   "name": "@rnrs/example-http",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Async HTTP requests with reqwest on Android, iOS and the browser.",
   "license": "MIT",
@@ -37,6 +37,6 @@
     "./package.json": "./package.json"
   },
   "peerDependencies": {
-    "@rnrs/runtime": "0.4.0"
+    "@rnrs/runtime": "0.4.1"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@rnrs/example-bevy3d",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Bevy cube controlled from TypeScript and displayed with rnrs-surface. Requires Rust 1.97.1 and Android API 26; iOS and browser rendering are experimental. See README.md.",
   "license": "MIT",
@@ -34,9 +34,9 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@rnrs/surface": "0.4.0"
+    "@rnrs/surface": "0.4.1"
   },
   "peerDependencies": {
-    "@rnrs/runtime": "0.4.0"
+    "@rnrs/runtime": "0.4.1"
   }
 }
