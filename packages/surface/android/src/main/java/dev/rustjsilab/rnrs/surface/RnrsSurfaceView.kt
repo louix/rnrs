@@ -1,6 +1,7 @@
 package dev.rustjsilab.rnrs.surface
 
 import android.content.Context
+import android.graphics.Region
 import android.os.Build
 import android.util.Log
 import android.view.MotionEvent
@@ -60,6 +61,19 @@ class RnrsSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
   init {
     holder.addCallback(this)
+  }
+
+  // Fabric can mount overlay siblings without a window layout. Keep the surface bounds
+  // out of the window's cached transparent-region hint so those pixels can be composited.
+  // SurfaceView still clears its hole when drawing, letting the Rust buffer show through.
+  override fun gatherTransparentRegion(region: Region?): Boolean {
+    if (region != null) {
+      val location = IntArray(2)
+      getLocationInWindow(location)
+      val (x, y) = location
+      region.op(x, y, x + getWidth(), y + getHeight(), Region.Op.DIFFERENCE)
+    }
+    return false
   }
 
   private val density: Float
